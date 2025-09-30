@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stitch Estimator</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    label { display: block; margin-top: 10px; }
+    input { margin-top: 5px; padding: 5px; width: 150px; }
+    button { margin-top: 15px; padding: 10px 20px; }
+    .result { margin-top: 20px; font-weight: bold; font-size: 18px; }
+    #preview { margin-top: 15px; max-width: 300px; max-height: 300px; display: none; }
+  </style>
+</head>
+<body>
+  <h1>Stitch Estimator</h1>
+
+  <label>Width (inches):
+    <input type="number" id="width" step="0.1" />
+  </label>
+
+  <label>Height (inches):
+    <input type="number" id="height" step="0.1" />
+  </label>
+
+  <label>Coverage (%):
+    <input type="number" id="coverage" step="1" min="0" max="100" readonly />
+  </label>
+
+  <label>Upload Design:
+    <input type="file" id="imageUpload" accept="image/*" />
+  </label>
+  <img id="preview" alt="Design Preview" />
+
+  <button onclick="estimateStitches()">Estimate Stitches</button>
+
+  <div class="result" id="result"></div>
+
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script>
+    const coverageInput = document.getElementById('coverage');
+    const preview = document.getElementById('preview');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    document.getElementById('imageUpload').addEventListener('change', function(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          preview.onload = function() {
+            // Draw image to canvas for pixel analysis
+            canvas.width = preview.naturalWidth;
+            canvas.height = preview.naturalHeight;
+            ctx.drawImage(preview, 0, 0);
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let totalPixels = imageData.data.length / 4;
+            let nonWhitePixels = 0;
+
+            for (let i = 0; i < imageData.data.length; i += 4) {
+              const r = imageData.data[i];
+              const g = imageData.data[i + 1];
+              const b = imageData.data[i + 2];
+              const alpha = imageData.data[i + 3];
+
+              // Treat nearly white or transparent as background
+              if (!(r > 240 && g > 240 && b > 240) && alpha > 10) {
+                nonWhitePixels++;
+              }
+            }
+
+            const coveragePercent = Math.round((nonWhitePixels / totalPixels) * 100);
+            coverageInput.value = coveragePercent;
+          };
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    function estimateStitches() {
+      const width = parseFloat(document.getElementById('width').value) || 0;
+      const height = parseFloat(document.getElementById('height').value) || 0;
+      const coverage = parseFloat(coverageInput.value) || 0;
+
+      const area = width * height;
+      let density = 0;
+
+      if (coverage >= 10 && coverage <= 20) {
+        density = 750;
+      } else if (coverage >= 21 && coverage <= 40) {
+        density = 925;
+      } else if (coverage >= 41 && coverage <= 60) {
+        density = 1150;
+      } else if (coverage >= 61 && coverage <= 80) {
+        density = 1355;
+      } else if (coverage >= 81 && coverage <= 100) {
+        density = 1550;
+      }
+
+      const stitches = Math.round(area * density);
+      document.getElementById('result').textContent =
+        `Estimated Stitches: ${stitches.toLocaleString()} (Coverage: ${coverage}%)`;
+    }
+  </script>
+</body>
+</html>
